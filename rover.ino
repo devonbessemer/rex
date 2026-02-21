@@ -10,11 +10,11 @@
 #define MotorB1 32 // Forward
 #define MotorB2 33 // Backward
 
-#define MotorC1 5 // Forward
-#define MotorC2 4 // Backward
+#define MotorC1 4 // Forward
+#define MotorC2 5 // Backward
 
-#define MotorD1 27 // Forward
-#define MotorD2 14 // Backward
+#define MotorD1 14 // Forward
+#define MotorD2 27 // Backward
 
 //define buzzer pin named "horn"
 #define horn 25
@@ -80,10 +80,10 @@ void driveForward() {
   digitalWrite(MotorA2, LOW);
   digitalWrite(MotorB1, HIGH);
   digitalWrite(MotorB2, LOW);
-  digitalWrite(MotorC1, LOW);
-  digitalWrite(MotorC2, HIGH);
-  digitalWrite(MotorD1, LOW);
-  digitalWrite(MotorD2, HIGH);
+  digitalWrite(MotorC1, HIGH);
+  digitalWrite(MotorC2, LOW);
+  digitalWrite(MotorD1, HIGH);
+  digitalWrite(MotorD2, LOW);
 }
 
 void driveReverse() {
@@ -92,10 +92,10 @@ void driveReverse() {
   digitalWrite(MotorA2, HIGH);
   digitalWrite(MotorB1, LOW);
   digitalWrite(MotorB2, HIGH);
-  digitalWrite(MotorC1, HIGH);
-  digitalWrite(MotorC2, LOW);
-  digitalWrite(MotorD1, HIGH);
-  digitalWrite(MotorD2, LOW);
+  digitalWrite(MotorC1, LOW);
+  digitalWrite(MotorC2, HIGH);
+  digitalWrite(MotorD1, LOW);
+  digitalWrite(MotorD2, HIGH);
 }
 
 void spinLeft() {
@@ -104,10 +104,10 @@ void spinLeft() {
   digitalWrite(MotorA2, LOW);
   digitalWrite(MotorB1, HIGH);
   digitalWrite(MotorB2, LOW);
-  digitalWrite(MotorC1, HIGH);
-  digitalWrite(MotorC2, LOW);
-  digitalWrite(MotorD1, HIGH);
-  digitalWrite(MotorD2, LOW);
+  digitalWrite(MotorC1, LOW);
+  digitalWrite(MotorC2, HIGH);
+  digitalWrite(MotorD1, LOW);
+  digitalWrite(MotorD2, HIGH);
 }
 
 void spinRight() {
@@ -116,10 +116,10 @@ void spinRight() {
   digitalWrite(MotorA2, HIGH);
   digitalWrite(MotorB1, LOW);
   digitalWrite(MotorB2, HIGH);
-  digitalWrite(MotorC1, LOW);
-  digitalWrite(MotorC2, HIGH);
-  digitalWrite(MotorD1, LOW);
-  digitalWrite(MotorD2, HIGH);
+  digitalWrite(MotorC1, HIGH);
+  digitalWrite(MotorC2, LOW);
+  digitalWrite(MotorD1, HIGH);
+  digitalWrite(MotorD2, LOW);
 }
 
 void stopMotors() {
