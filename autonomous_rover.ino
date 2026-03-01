@@ -45,6 +45,62 @@
 #define SLOWDOWN_CM    60.0   // Distance at which to slow down
 
 // =========================================================
+//  Motor helpers (same as rover.ino)
+// =========================================================
+
+void driveForward(int speed, int delayMs = 0) {
+  analogWrite(MotorPWM, speed);
+  digitalWrite(MotorA1, HIGH); digitalWrite(MotorA2, LOW);
+  digitalWrite(MotorB1, HIGH); digitalWrite(MotorB2, LOW);
+  digitalWrite(MotorC1, HIGH); digitalWrite(MotorC2, LOW);
+  digitalWrite(MotorD1, HIGH); digitalWrite(MotorD2, LOW);
+  if (delayMs > 0) {
+    delay(delayMs);
+  }
+}
+
+void driveReverse(int speed, int delayMs = 0) {
+  analogWrite(MotorPWM, speed);
+  digitalWrite(MotorA1, LOW); digitalWrite(MotorA2, HIGH);
+  digitalWrite(MotorB1, LOW); digitalWrite(MotorB2, HIGH);
+  digitalWrite(MotorC1, LOW); digitalWrite(MotorC2, HIGH);
+  digitalWrite(MotorD1, LOW); digitalWrite(MotorD2, HIGH);
+  if (delayMs > 0) {
+    delay(delayMs);
+  }
+}
+
+void spinLeft(int speed, int delayMs = 0) {
+  analogWrite(MotorPWM, speed);
+  digitalWrite(MotorA1, HIGH); digitalWrite(MotorA2, LOW);
+  digitalWrite(MotorB1, HIGH); digitalWrite(MotorB2, LOW);
+  digitalWrite(MotorC1, LOW);  digitalWrite(MotorC2, HIGH);
+  digitalWrite(MotorD1, LOW);  digitalWrite(MotorD2, HIGH);
+  if (delayMs > 0) {
+    delay(delayMs);
+  }
+}
+
+void spinRight(int speed, int delayMs = 0) {
+  analogWrite(MotorPWM, speed);
+  digitalWrite(MotorA1, LOW);  digitalWrite(MotorA2, HIGH);
+  digitalWrite(MotorB1, LOW);  digitalWrite(MotorB2, HIGH);
+  digitalWrite(MotorC1, HIGH); digitalWrite(MotorC2, LOW);
+  digitalWrite(MotorD1, HIGH); digitalWrite(MotorD2, LOW);
+  if (delayMs > 0) {
+    delay(delayMs);
+  }
+}
+
+void stopMotors() {
+  digitalWrite(MotorPWM, LOW);
+  digitalWrite(MotorA1, LOW); digitalWrite(MotorA2, LOW);
+  digitalWrite(MotorB1, LOW); digitalWrite(MotorB2, LOW);
+  digitalWrite(MotorC1, LOW); digitalWrite(MotorC2, LOW);
+  digitalWrite(MotorD1, LOW); digitalWrite(MotorD2, LOW);
+}
+
+// =========================================================
 //  Ultrasonic helper
 // =========================================================
 
@@ -62,58 +118,31 @@ float readDistanceCm() {
   return duration * 0.0343 / 2.0;
 }
 
-// =========================================================
-//  Motor helpers (same as rover.ino)
-// =========================================================
+// Will attempt to move and recalculate distance to avoid out of range issues
+// Return range: 0-999
+float scanAndReadDistanceCm() {
+  int dist = readDistanceCm();
+  for (int i = 0; i < 5 && dist < 0; i++, dist = readDistanceCm()) {
+    driveForward(MOTOR_SPEED_FAST);
+    delay(10);
+  }
 
-void driveForward(int speed) {
-  analogWrite(MotorPWM, speed);
-  digitalWrite(MotorA1, HIGH); digitalWrite(MotorA2, LOW);
-  digitalWrite(MotorB1, HIGH); digitalWrite(MotorB2, LOW);
-  digitalWrite(MotorC1, HIGH); digitalWrite(MotorC2, LOW);
-  digitalWrite(MotorD1, HIGH); digitalWrite(MotorD2, LOW);
-}
-
-void driveReverse() {
-  analogWrite(MotorPWM, MOTOR_SPEED_FAST);
-  digitalWrite(MotorA1, LOW); digitalWrite(MotorA2, HIGH);
-  digitalWrite(MotorB1, LOW); digitalWrite(MotorB2, HIGH);
-  digitalWrite(MotorC1, LOW); digitalWrite(MotorC2, HIGH);
-  digitalWrite(MotorD1, LOW); digitalWrite(MotorD2, HIGH);
-}
-
-void spinLeft() {
-  analogWrite(MotorPWM, MOTOR_SPEED_FAST);
-  digitalWrite(MotorA1, HIGH); digitalWrite(MotorA2, LOW);
-  digitalWrite(MotorB1, HIGH); digitalWrite(MotorB2, LOW);
-  digitalWrite(MotorC1, LOW);  digitalWrite(MotorC2, HIGH);
-  digitalWrite(MotorD1, LOW);  digitalWrite(MotorD2, HIGH);
-}
-
-void spinRight() {
-  analogWrite(MotorPWM, MOTOR_SPEED_FAST);
-  digitalWrite(MotorA1, LOW);  digitalWrite(MotorA2, HIGH);
-  digitalWrite(MotorB1, LOW);  digitalWrite(MotorB2, HIGH);
-  digitalWrite(MotorC1, HIGH); digitalWrite(MotorC2, LOW);
-  digitalWrite(MotorD1, HIGH); digitalWrite(MotorD2, LOW);
-}
-
-void stopMotors() {
-  digitalWrite(MotorPWM, LOW);
-  digitalWrite(MotorA1, LOW); digitalWrite(MotorA2, LOW);
-  digitalWrite(MotorB1, LOW); digitalWrite(MotorB2, LOW);
-  digitalWrite(MotorC1, LOW); digitalWrite(MotorC2, LOW);
-  digitalWrite(MotorD1, LOW); digitalWrite(MotorD2, LOW);
+  return dist >= 0 ? dist : 999;
 }
 
 // =========================================================
-//  Small buzzer beep to indicate a manoeuvre
+//  Small buzzer beep to indicate a maneuver
 // =========================================================
 
-void beep(int ms) {
-  digitalWrite(BUZZER_PIN, HIGH);
-  delay(ms);
-  digitalWrite(BUZZER_PIN, LOW);
+void beep(int ms, int count = 1) {
+  for (int i = 0; i < count; i++) {
+    digitalWrite(BUZZER_PIN, HIGH);
+    delay(ms);
+    digitalWrite(BUZZER_PIN, LOW);
+    if (i + 1 < count) {
+      delay(ms);
+    }
+  }
 }
 
 // =========================================================
@@ -122,39 +151,15 @@ void beep(int ms) {
 
 // Spins left for TURN_TIME_MS, reads distance, and logs it.
 // Returns distance in cm, or -1 if out of range.
-float scanLeft() {
-  Serial.println("Checking left...");
-  spinLeft();
-  delay(TURN_TIME_MS);
+float scanDistanceAfterTurn() {
   stopMotors();
   delay(100);  // let sensor settle
-
-  float dist = readDistanceCm();
-  Serial.print("Left distance: ");
-  if (dist < 0) Serial.println("clear (out of range)");
-  else { Serial.print(dist, 1); Serial.println(" cm"); }
-  return dist;
-}
-
-// Spins right for the given duration, reads distance, and logs it.
-// Returns distance in cm, or -1 if out of range.
-float scanRight(int turnMs) {
-  Serial.println("Checking right...");
-  spinRight();
-  delay(turnMs);
-  stopMotors();
-  delay(100);  // let sensor settle
-
-  float dist = readDistanceCm();
-  Serial.print("Right distance: ");
-  if (dist < 0) Serial.println("clear (out of range)");
-  else { Serial.print(dist, 1); Serial.println(" cm"); }
-  return dist;
+  return scanAndReadDistanceCm();
 }
 
 // Returns true if the distance is considered clear
 bool isClear(float dist) {
-  return dist < 0 || dist > CLEARANCE_CM;
+  return dist > CLEARANCE_CM;
 }
 
 // =========================================================
@@ -193,27 +198,31 @@ void loop() {
   if (dist < 0) Serial.println("out of range");
   else { Serial.print(dist, 1); Serial.println(" cm"); }
 
+  // If can't detect distance, detect if stuck or far away from obstacles
+  while (dist < 0) {
+    driveForward(MOTOR_SPEED_FAST);
+    delay(10);
+    // If stuck, continuing to read the distance quickly can potentially get us a value > 0 to confirm
+    dist = readDistanceCm();
+  }
+
   // ---- No obstacle (or sensor out of range) → drive forward ----
-  if (dist < 0 || dist > OBSTACLE_CM) {
-    if (dist > 0 && dist <= SLOWDOWN_CM) {
-      // Close to an obstacle – slow down and check more often
-      driveForward(MOTOR_SPEED_SLOW);
-      delay(10);
-    } else {
-      // Clear ahead – full speed, longer between checks
-      driveForward(MOTOR_SPEED_FAST);
-      delay(20);
-    }
+  if (dist > OBSTACLE_CM) {
+    int forwardSpeed = dist > SLOWDOWN_CM ? MOTOR_SPEED_FAST : MOTOR_SPEED_SLOW;
+    int forwardDelay = dist > SLOWDOWN_CM ? 20 : 10;
+    driveForward(forwardSpeed);
+    delay(forwardDelay);
     return;
   }
 
   // ---- Obstacle detected within 20cm ----
   Serial.println("Obstacle detected! Stopping.");
   stopMotors();
-  beep(100);
+  beep(50);
 
   // --- 1. Look LEFT ---
-  float leftDist = scanLeft();
+  spinLeft(MOTOR_SPEED_FAST, TURN_TIME_MS);
+  float leftDist = scanDistanceAfterTurn();
   if (isClear(leftDist)) {
     Serial.println("Going left!");
     beep(50);
@@ -222,7 +231,8 @@ void loop() {
 
   // --- 2. Look RIGHT (undo left + 90° right) ---
   Serial.println("Left blocked.");
-  float rightDist = scanRight(TURN_TIME_MS * 2);
+  spinRight(MOTOR_SPEED_FAST, TURN_TIME_MS * 2);
+  float rightDist = scanDistanceAfterTurn();
   if (isClear(rightDist)) {
     Serial.println("Going right!");
     beep(50);
@@ -232,22 +242,18 @@ void loop() {
   // --- 3. Both sides blocked → straighten out, reverse, then re-scan ---
   Serial.println("Both sides blocked! Reversing...");
   // Straighten: turn left 250ms to undo the extra right turn
-  spinLeft();
-  delay(TURN_TIME_MS);
+  spinLeft(MOTOR_SPEED_FAST, TURN_TIME_MS);
   stopMotors();
+  beep(50, 2);  // double beep = reversing
 
-  beep(100);
-  delay(50);
-  beep(100);  // double beep = reversing
-
-  driveReverse();
-  delay(REVERSE_TIME_MS);
+  driveReverse(MOTOR_SPEED_FAST, REVERSE_TIME_MS);
   stopMotors();
   delay(100);
 
   // --- 4. After reversing, look LEFT again ---
   Serial.println("Reverse done.");
-  float revLeftDist = scanLeft();
+  spinLeft(MOTOR_SPEED_FAST, TURN_TIME_MS);
+  float revLeftDist = scanDistanceAfterTurn();
   if (isClear(revLeftDist)) {
     Serial.println("Going left after reverse!");
     beep(50);
@@ -256,7 +262,8 @@ void loop() {
 
   // --- 5. Look RIGHT ---
   Serial.println("Left still blocked.");
-  float revRightDist = scanRight(TURN_TIME_MS * 2);
+  spinRight(MOTOR_SPEED_FAST, TURN_TIME_MS * 2);
+  float revRightDist = scanDistanceAfterTurn();
   if (isClear(revRightDist)) {
     Serial.println("Going right after reverse!");
     beep(50);
@@ -265,10 +272,7 @@ void loop() {
 
   // --- 6. Still stuck → straighten and try the whole thing again ---
   Serial.println("Still stuck! Attempting to turn around and restart...");
-  scanRight(TURN_TIME_MS);
+  spinRight(TURN_TIME_MS);
   stopMotors();
-
-  beep(100);
-  delay(50);
-  beep(100);  // double beep = fully stuck, retrying
+  beep(50, 3);  // triple beep = fully stuck, retrying
 }
