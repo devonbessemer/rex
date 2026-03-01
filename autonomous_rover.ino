@@ -117,6 +117,47 @@ void beep(int ms) {
 }
 
 // =========================================================
+//  Scan helpers – turn, measure, and log
+// =========================================================
+
+// Spins left for TURN_TIME_MS, reads distance, and logs it.
+// Returns distance in cm, or -1 if out of range.
+float scanLeft() {
+  Serial.println("Checking left...");
+  spinLeft();
+  delay(TURN_TIME_MS);
+  stopMotors();
+  delay(100);  // let sensor settle
+
+  float dist = readDistanceCm();
+  Serial.print("Left distance: ");
+  if (dist < 0) Serial.println("clear (out of range)");
+  else { Serial.print(dist, 1); Serial.println(" cm"); }
+  return dist;
+}
+
+// Spins right for the given duration, reads distance, and logs it.
+// Returns distance in cm, or -1 if out of range.
+float scanRight(int turnMs) {
+  Serial.println("Checking right...");
+  spinRight();
+  delay(turnMs);
+  stopMotors();
+  delay(100);  // let sensor settle
+
+  float dist = readDistanceCm();
+  Serial.print("Right distance: ");
+  if (dist < 0) Serial.println("clear (out of range)");
+  else { Serial.print(dist, 1); Serial.println(" cm"); }
+  return dist;
+}
+
+// Returns true if the distance is considered clear
+bool isClear(float dist) {
+  return dist < 0 || dist > CLEARANCE_CM;
+}
+
+// =========================================================
 //  Setup
 // =========================================================
 
@@ -172,44 +213,23 @@ void loop() {
   beep(100);
 
   // --- 1. Look LEFT ---
-  Serial.println("Checking left...");
-  spinLeft();
-  delay(TURN_TIME_MS);   // turn left ~90°
-  stopMotors();
-  delay(100);             // let sensor settle
-
-  float leftDist = readDistanceCm();
-  Serial.print("Left distance: ");
-  if (leftDist < 0) Serial.println("clear (out of range)");
-  else { Serial.print(leftDist, 1); Serial.println(" cm"); }
-
-  if (leftDist < 0 || leftDist > CLEARANCE_CM) {
-    // Path to the left is clear – continue forward
+  float leftDist = scanLeft();
+  if (isClear(leftDist)) {
     Serial.println("Going left!");
     beep(50);
     return;  // already facing left, next loop iteration drives forward
   }
 
-  // --- 2. Look RIGHT (turn right 500ms = undo left + 90° right) ---
-  Serial.println("Left blocked. Checking right...");
-  spinRight();
-  delay(TURN_TIME_MS * 2);  // 500ms: back to centre then 90° right
-  stopMotors();
-  delay(100);
-
-  float rightDist = readDistanceCm();
-  Serial.print("Right distance: ");
-  if (rightDist < 0) Serial.println("clear (out of range)");
-  else { Serial.print(rightDist, 1); Serial.println(" cm"); }
-
-  if (rightDist < 0 || rightDist > CLEARANCE_CM) {
-    // Path to the right is clear – continue forward
+  // --- 2. Look RIGHT (undo left + 90° right) ---
+  Serial.println("Left blocked.");
+  float rightDist = scanRight(TURN_TIME_MS * 2);
+  if (isClear(rightDist)) {
     Serial.println("Going right!");
     beep(50);
     return;  // already facing right, next loop iteration drives forward
   }
 
-  // --- 3. Both sides blocked → straighten out and reverse ---
+  // --- 3. Both sides blocked → straighten out, reverse, then re-scan ---
   Serial.println("Both sides blocked! Reversing...");
   // Straighten: turn left 250ms to undo the extra right turn
   spinLeft();
@@ -225,6 +245,30 @@ void loop() {
   stopMotors();
   delay(100);
 
-  Serial.println("Retrying...");
-  // Next loop iteration will re-evaluate from here
+  // --- 4. After reversing, look LEFT again ---
+  Serial.println("Reverse done.");
+  float revLeftDist = scanLeft();
+  if (isClear(revLeftDist)) {
+    Serial.println("Going left after reverse!");
+    beep(50);
+    return;
+  }
+
+  // --- 5. Look RIGHT ---
+  Serial.println("Left still blocked.");
+  float revRightDist = scanRight(TURN_TIME_MS * 2);
+  if (isClear(revRightDist)) {
+    Serial.println("Going right after reverse!");
+    beep(50);
+    return;
+  }
+
+  // --- 6. Still stuck → straighten and try the whole thing again ---
+  Serial.println("Still stuck! Attempting to turn around and restart...");
+  scanRight(TURN_TIME_MS);
+  stopMotors();
+
+  beep(100);
+  delay(50);
+  beep(100);  // double beep = fully stuck, retrying
 }
